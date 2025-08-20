@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard Interactivo - Darmin Reyes</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1 { text-align: center; }
+    .filters { margin: 20px 0; display: flex; gap: 20px; justify-content: center; }
+    .chart { margin: 40px auto; max-width: 900px; }
+  </style>
+</head>
+<body>
+  <h1>Dashboard Interactivo de Títulos en Netflix - 2024-0170</h1>
+  <div class="filters">
+    <label>Año de lanzamiento:
+      <input type="number" id="yearFilter" placeholder="Ej: 2020" />
+    </label>
+    <label>País:
+      <input type="text" id="countryFilter" placeholder="Ej: United States" />
+    </label>
+    <button onclick="applyFilters()">Aplicar filtros</button>
+  </div>
+
+  <div id="chart1" class="chart"></div>
+  <div id="chart2" class="chart"></div>
+  <div id="chart3" class="chart"></div>
+
+  <script>
+    let rawData = [];
+    let filteredData = [];
+
+    Papa.parse("netflix-titles.csv", {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: function(results) {
+        rawData = results.data;
+        filteredData = rawData;
+        renderCharts();
+      }
+    });
+
+    function applyFilters() {
+      const year = document.getElementById("yearFilter").value;
+      const country = document.getElementById("countryFilter").value.toLowerCase();
+      filteredData = rawData.filter(d => {
+        let cond = true;
+        if (year) cond = cond && d.release_year === year;
+        if (country) cond = cond && d.country && d.country.toLowerCase().includes(country);
+        return cond;
+      });
+      renderCharts();
+    }
+
+    function renderCharts() {
+      let directors = {};
+      filteredData.forEach(d => {
+        if (d.director) {
+          d.director.split(",").forEach(dr => {
+            dr = dr.trim();
+            if (dr) directors[dr] = (directors[dr] || 0) + 1;
+          });
+        }
+      });
+      let dirEntries = Object.entries(directors).sort((a,b) => b[1]-a[1]).slice(0,10);
+      Plotly.newPlot("chart1", [{
+        x: dirEntries.map(e => e[1]),
+        y: dirEntries.map(e => e[0]),
+        type: "bar",
+        orientation: "h"
+      }], {title: "Top 10 Directores con más títulos"});
+
+      let typeCounts = {};
+      filteredData.forEach(d => {
+        if (d.type) typeCounts[d.type] = (typeCounts[d.type]||0)+1;
+      });
+      Plotly.newPlot("chart2", [{
+        labels: Object.keys(typeCounts),
+        values: Object.values(typeCounts),
+        type: "pie"
+      }], {title: "Comparativa: Series vs Películas"});
+
+      let cats = {};
+      filteredData.forEach(d => {
+        if (d.listed_in) {
+          d.listed_in.split(",").forEach(c => {
+            c = c.trim();
+            if (c) cats[c] = (cats[c] || 0) + 1;
+          });
+        }
+      });
+      let catEntries = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      Plotly.newPlot("chart3", [{
+        x: catEntries.map(e=>e[0]),
+        y: catEntries.map(e=>e[1]),
+        type: "bar"
+      }], {title: "Top 5 Categorías (listed_in)"});
+    }
+  </script>
+</body>
+</html>
